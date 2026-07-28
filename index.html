@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Activity Monitor</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #0f172a;
+            color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 24px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+
+        h1 {
+            font-size: 1.25rem;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .box {
+            background: #0f172a;
+            border: 2px solid #334155;
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            transition: border-color 0.2s ease;
+        }
+
+        .box-title {
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 10px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            background: #475569;
+            color: #fff;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+        }
+
+        /* Active Toggle States */
+        .box.evil-active {
+            border-color: #ef4444;
+        }
+        .box.evil-active .btn {
+            background: #ef4444;
+        }
+
+        .box.laying-active {
+            border-color: #a855f7;
+        }
+        .box.laying-active .btn {
+            background: #a855f7;
+        }
+
+        /* Statistics */
+        .stats-btn {
+            width: 100%;
+            padding: 12px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .panel {
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid #334155;
+            display: none;
+        }
+
+        .panel.visible {
+            display: block;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+
+        .summary {
+            background: #0f172a;
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+            margin: 12px 0;
+            font-size: 0.85rem;
+        }
+
+        .log {
+            max-height: 100px;
+            overflow-y: auto;
+            font-size: 0.8rem;
+            color: #94a3b8;
+            background: #0f172a;
+            padding: 8px;
+            border-radius: 6px;
+        }
+
+        .log-item {
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h1>Activity Monitor</h1>
+
+        <div class="grid">
+            <div class="box" id="evil-box">
+                <div class="box-title">Evil</div>
+                <button class="btn" id="evil-btn">not right now</button>
+            </div>
+
+            <div class="box" id="laying-box">
+                <div class="box-title">Laying</div>
+                <button class="btn" id="laying-btn">not right now</button>
+            </div>
+        </div>
+
+        <button class="stats-btn" id="stats-toggle">Show Statistics</button>
+
+        <div class="panel" id="stats-panel">
+            <div class="stat-row">
+                <span>Evil Time:</span>
+                <strong id="evil-time">0s</strong>
+            </div>
+            <div class="stat-row">
+                <span>Laying Time:</span>
+                <strong id="laying-time">0s</strong>
+            </div>
+            <div class="summary" id="stats-summary">No activity logged yet.</div>
+            <div class="log" id="log-list">No actions recorded.</div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // State tracking
+            const state = {
+                evil: { active: false, totalMs: 0, startMs: null },
+                laying: { active: false, totalMs: 0, startMs: null }
+            };
+            const logs = [];
+
+            // UI Elements
+            const evilBtn = document.getElementById('evil-btn');
+            const layingBtn = document.getElementById('laying-btn');
+            const evilBox = document.getElementById('evil-box');
+            const layingBox = document.getElementById('laying-box');
+            
+            const statsToggle = document.getElementById('stats-toggle');
+            const statsPanel = document.getElementById('stats-panel');
+            const evilTimeDisplay = document.getElementById('evil-time');
+            const layingTimeDisplay = document.getElementById('laying-time');
+            const summaryDisplay = document.getElementById('stats-summary');
+            const logList = document.getElementById('log-list');
+
+            // Handle button toggle logic
+            function handleToggle(type, btnEl, boxEl) {
+                const now = Date.now();
+                const item = state[type];
+                const timeStr = new Date().toLocaleTimeString();
+                const name = type.charAt(0).toUpperCase() + type.slice(1);
+
+                if (item.active) {
+                    item.active = false;
+                    item.totalMs += now - item.startMs;
+                    item.startMs = null;
+
+                    btnEl.textContent = 'not right now';
+                    boxEl.classList.remove(type + '-active');
+                    logs.unshift(`[${timeStr}] Stopped ${name}`);
+                } else {
+                    item.active = true;
+                    item.startMs = now;
+
+                    btnEl.textContent = 'activated';
+                    boxEl.classList.add(type + '-active');
+                    logs.unshift(`[${timeStr}] Started ${name}`);
+                }
+
+                updateStats();
+            }
+
+            // Click events
+            evilBtn.addEventListener('click', function() {
+                handleToggle('evil', evilBtn, evilBox);
+            });
+
+            layingBtn.addEventListener('click', function() {
+                handleToggle('laying', layingBtn, layingBox);
+            });
+
+            stats
